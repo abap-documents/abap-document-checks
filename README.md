@@ -1,5 +1,7 @@
 # abap-document-checks
 
+> **Moved.** `zabapdoc_cl_adoc_checks` is part of [abap-business-documents](https://github.com/abap-documents/abap-business-documents) from its 0.7, with the same name and interface. New installations use that repository. This repository stays for its existing tags. If this package is installed, remove it before pulling abap-business-documents 0.7, so that the class belongs to one package only.
+
 Cross-format document validation, business rules and consistency checks for ABAP.
 
 Compare normalized business values extracted independently from each priced document with `zabapdoc_cl_adoc_checks=>compare`.
