@@ -15,40 +15,67 @@ ENDCLASS.
 
 CLASS ltcl_test IMPLEMENTATION.
   METHOD setup.
-    ref = VALUE #( format = `XML` number = `42` currency = `EUR`
-                   net = 100 tax = 19 gross = 119 positions = 1 bytes = 400 ).
+    CLEAR ref.
+    ref-format = `XML`.
+    ref-number = `42`.
+    ref-currency = `EUR`.
+    ref-net = 100.
+    ref-tax = 19.
+    ref-gross = 119.
+    ref-positions = 1.
+    ref-bytes = 400.
   ENDMETHOD.
 
   METHOD codes.
-    DATA(issues) = zabapdoc_cl_adoc_checks=>compare( reference = ref
-                                                     documents = VALUE #( ( document ) )
+    DATA temp1 TYPE zabapdoc_cl_adoc_checks=>ty_records.
+    CLEAR temp1.
+    INSERT document INTO TABLE temp1.
+    DATA issues TYPE zabapdoc_cl_adoc_checks=>ty_issues.
+    issues = zabapdoc_cl_adoc_checks=>compare( reference = ref
+                                                     documents = temp1
                                                      max_bytes = 500 ).
-    LOOP AT issues INTO DATA(issue).
+    DATA issue LIKE LINE OF issues.
+    LOOP AT issues INTO issue.
       result = |{ result }{ issue-severity } { issue-code };|.
     ENDLOOP.
   ENDMETHOD.
 
   METHOD scenario.
-    DATA(found) = zabapdoc_cl_adoc_checks=>compare( reference = ref
-                                                    documents = VALUE #( ( ref ) ) ).
+    DATA temp3 TYPE zabapdoc_cl_adoc_checks=>ty_records.
+    CLEAR temp3.
+    INSERT ref INTO TABLE temp3.
+    DATA found TYPE zabapdoc_cl_adoc_checks=>ty_issues.
+    found = zabapdoc_cl_adoc_checks=>compare( reference = ref
+                                                    documents = temp3 ).
     cl_abap_unit_assert=>assert_initial( found ).
-    DATA(other) = ref.
+    DATA other LIKE ref.
+    other = ref.
     other-format = 'PDF'.
     other-tax = 7.
     other-bytes = 999.
     other-currency = 'USD'.
+    DATA temp5 TYPE zabapdoc_cl_adoc_checks=>ty_records.
+    CLEAR temp5.
+    INSERT other INTO TABLE temp5.
     found = zabapdoc_cl_adoc_checks=>compare( reference = ref
-                                              documents = VALUE #( ( other ) )
+                                              documents = temp5
                                               max_bytes = 500 ).
     cl_abap_unit_assert=>assert_equals( act = lines( found )
                                         exp = 3 ).
   ENDMETHOD.
 
   METHOD no_documents.
+    DATA temp7 TYPE zabapdoc_cl_adoc_checks=>ty_records.
+    CLEAR temp7.
+    DATA temp1 TYPE zabapdoc_cl_adoc_checks=>ty_issues.
+    CLEAR temp1.
+    DATA temp2 LIKE LINE OF temp1.
+    temp2-severity = `E`.
+    temp2-code = `NO_DOCUMENTS`.
+    INSERT temp2 INTO TABLE temp1.
     cl_abap_unit_assert=>assert_equals( act = zabapdoc_cl_adoc_checks=>compare( reference = ref
-                                                                                documents = VALUE #( ) )
-                                        exp = VALUE zabapdoc_cl_adoc_checks=>ty_issues(
-                                                ( severity = `E` code = `NO_DOCUMENTS` ) ) ).
+                                                                                documents = temp7 )
+                                        exp = temp1 ).
   ENDMETHOD.
 
   METHOD invalid_reference.
@@ -66,7 +93,8 @@ CLASS ltcl_test IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD each_mismatch.
-    DATA(other) = ref.
+    DATA other LIKE ref.
+    other = ref.
     CLEAR other-format.
     cl_abap_unit_assert=>assert_equals( act = codes( other )
                                         exp = `E IDENTITY;` ).
@@ -91,7 +119,8 @@ CLASS ltcl_test IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD size_limits.
-    DATA(other) = ref.
+    DATA other LIKE ref.
+    other = ref.
     other-bytes = 500.
     cl_abap_unit_assert=>assert_initial( codes( other ) ).
     other-bytes = 501.

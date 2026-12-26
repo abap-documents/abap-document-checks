@@ -5,9 +5,9 @@ CLASS zabapdoc_cl_adoc_checks DEFINITION PUBLIC FINAL CREATE PUBLIC.
              net TYPE p LENGTH 16 DECIMALS 2, tax TYPE p LENGTH 16 DECIMALS 2,
              gross TYPE p LENGTH 16 DECIMALS 2, positions TYPE i, bytes TYPE i,
            END OF ty_record,
-           ty_records TYPE STANDARD TABLE OF ty_record WITH EMPTY KEY,
+           ty_records TYPE STANDARD TABLE OF ty_record WITH DEFAULT KEY,
            BEGIN OF ty_issue, format TYPE string, severity TYPE string, code TYPE string, END OF ty_issue,
-           ty_issues TYPE STANDARD TABLE OF ty_issue WITH EMPTY KEY.
+           ty_issues TYPE STANDARD TABLE OF ty_issue WITH DEFAULT KEY.
     "! Compares every document with the reference. No issue means that everything matches.
     "! <br/>E NO_DOCUMENTS: the table is empty.
     "! <br/>E REFERENCE: the reference has no number, currency or position, or net + tax is not gross.
@@ -26,30 +26,69 @@ ENDCLASS.
 CLASS zabapdoc_cl_adoc_checks IMPLEMENTATION.
   METHOD compare.
     IF documents IS INITIAL.
-      INSERT VALUE #( severity = `E` code = `NO_DOCUMENTS` ) INTO TABLE issues.
+      DATA temp8 TYPE zabapdoc_cl_adoc_checks=>ty_issue.
+      CLEAR temp8.
+      temp8-severity = `E`.
+      temp8-code = `NO_DOCUMENTS`.
+      INSERT temp8 INTO TABLE issues.
     ENDIF.
     IF reference-number IS INITIAL OR reference-currency IS INITIAL OR reference-positions <= 0
         OR reference-net + reference-tax <> reference-gross.
-      INSERT VALUE #( severity = `E` code = `REFERENCE` ) INTO TABLE issues.
+      DATA temp9 TYPE zabapdoc_cl_adoc_checks=>ty_issue.
+      CLEAR temp9.
+      temp9-severity = `E`.
+      temp9-code = `REFERENCE`.
+      INSERT temp9 INTO TABLE issues.
     ENDIF.
-    LOOP AT documents INTO DATA(item).
+    DATA item LIKE LINE OF documents.
+    LOOP AT documents INTO item.
       IF item-format IS INITIAL OR item-number IS INITIAL OR item-number <> reference-number.
-        INSERT VALUE #( format = item-format severity = `E` code = `IDENTITY` ) INTO TABLE issues.
+        DATA temp10 TYPE zabapdoc_cl_adoc_checks=>ty_issue.
+        CLEAR temp10.
+        temp10-format = item-format.
+        temp10-severity = `E`.
+        temp10-code = `IDENTITY`.
+        INSERT temp10 INTO TABLE issues.
       ENDIF.
       IF item-currency <> reference-currency.
-        INSERT VALUE #( format = item-format severity = `E` code = `CURRENCY` ) INTO TABLE issues.
+        DATA temp11 TYPE zabapdoc_cl_adoc_checks=>ty_issue.
+        CLEAR temp11.
+        temp11-format = item-format.
+        temp11-severity = `E`.
+        temp11-code = `CURRENCY`.
+        INSERT temp11 INTO TABLE issues.
       ENDIF.
       IF item-net + item-tax <> item-gross OR item-gross <> reference-gross
           OR item-net <> reference-net OR item-tax <> reference-tax.
-        INSERT VALUE #( format = item-format severity = `E` code = `TOTALS` ) INTO TABLE issues.
+        DATA temp12 TYPE zabapdoc_cl_adoc_checks=>ty_issue.
+        CLEAR temp12.
+        temp12-format = item-format.
+        temp12-severity = `E`.
+        temp12-code = `TOTALS`.
+        INSERT temp12 INTO TABLE issues.
       ENDIF.
       IF item-positions <> reference-positions.
-        INSERT VALUE #( format = item-format severity = `E` code = `POSITIONS` ) INTO TABLE issues.
+        DATA temp13 TYPE zabapdoc_cl_adoc_checks=>ty_issue.
+        CLEAR temp13.
+        temp13-format = item-format.
+        temp13-severity = `E`.
+        temp13-code = `POSITIONS`.
+        INSERT temp13 INTO TABLE issues.
       ENDIF.
       IF item-bytes > max_bytes OR item-bytes < 0.
-        INSERT VALUE #( format = item-format severity = `E` code = `SIZE` ) INTO TABLE issues.
+        DATA temp14 TYPE zabapdoc_cl_adoc_checks=>ty_issue.
+        CLEAR temp14.
+        temp14-format = item-format.
+        temp14-severity = `E`.
+        temp14-code = `SIZE`.
+        INSERT temp14 INTO TABLE issues.
       ELSEIF item-bytes = 0.
-        INSERT VALUE #( format = item-format severity = `W` code = `UNKNOWN_SIZE` ) INTO TABLE issues.
+        DATA temp15 TYPE zabapdoc_cl_adoc_checks=>ty_issue.
+        CLEAR temp15.
+        temp15-format = item-format.
+        temp15-severity = `W`.
+        temp15-code = `UNKNOWN_SIZE`.
+        INSERT temp15 INTO TABLE issues.
       ENDIF.
     ENDLOOP.
   ENDMETHOD.
