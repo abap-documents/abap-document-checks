@@ -8,15 +8,28 @@ CLASS zabapdoc_cl_adoc_checks DEFINITION PUBLIC FINAL CREATE PUBLIC.
            ty_records TYPE STANDARD TABLE OF ty_record WITH EMPTY KEY,
            BEGIN OF ty_issue, format TYPE string, severity TYPE string, code TYPE string, END OF ty_issue,
            ty_issues TYPE STANDARD TABLE OF ty_issue WITH EMPTY KEY.
-    CLASS-METHODS compare IMPORTING reference TYPE ty_record documents TYPE ty_records
-      max_bytes TYPE i DEFAULT 10485760 RETURNING VALUE(issues) TYPE ty_issues.
+    "! Compares every document with the reference. No issue means that everything matches.
+    "! <br/>E NO_DOCUMENTS: the table is empty.
+    "! <br/>E REFERENCE: the reference has no number, currency or position, or net + tax is not gross.
+    "! <br/>E IDENTITY: the document has no format, or not the number of the reference.
+    "! <br/>E CURRENCY, E TOTALS, E POSITIONS: the value differs from the reference.
+    "! TOTALS also reports a document whose net + tax is not gross.
+    "! <br/>E SIZE: the document has more than max_bytes bytes, or a negative count.
+    "! <br/>W UNKNOWN_SIZE: the byte count is 0.
+    CLASS-METHODS compare
+      IMPORTING reference     TYPE ty_record
+                documents     TYPE ty_records
+                max_bytes     TYPE i DEFAULT 10485760
+      RETURNING VALUE(issues) TYPE ty_issues.
 ENDCLASS.
 
 CLASS zabapdoc_cl_adoc_checks IMPLEMENTATION.
   METHOD compare.
-    IF documents IS INITIAL. INSERT VALUE #( severity = `E` code = `NO_DOCUMENTS` ) INTO TABLE issues. ENDIF.
+    IF documents IS INITIAL.
+      INSERT VALUE #( severity = `E` code = `NO_DOCUMENTS` ) INTO TABLE issues.
+    ENDIF.
     IF reference-number IS INITIAL OR reference-currency IS INITIAL OR reference-positions <= 0
-       OR reference-net + reference-tax <> reference-gross.
+        OR reference-net + reference-tax <> reference-gross.
       INSERT VALUE #( severity = `E` code = `REFERENCE` ) INTO TABLE issues.
     ENDIF.
     LOOP AT documents INTO DATA(item).
