@@ -1,16 +1,107 @@
 CLASS ltcl_test DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS.
   PRIVATE SECTION.
-    METHODS scenario FOR TESTING.
-ENDCLASS.
-CLASS ltcl_test IMPLEMENTATION.
-  METHOD scenario.
     DATA ref TYPE zabapdoc_cl_adoc_checks=>ty_record.
-    ref = VALUE #( format = `XML` number = `42` net = 100 tax = 19 gross = 119 currency = `EUR` positions = 1 bytes = 400 ).
-    DATA(found) = zabapdoc_cl_adoc_checks=>compare( reference = ref documents = VALUE #( ( ref ) ) ).
+    METHODS setup.
+    METHODS scenario FOR TESTING.
+    METHODS no_documents FOR TESTING.
+    METHODS invalid_reference FOR TESTING.
+    METHODS each_mismatch FOR TESTING.
+    METHODS size_limits FOR TESTING.
+    "! severity and code of every issue of one document against the reference
+    METHODS codes
+      IMPORTING document      TYPE zabapdoc_cl_adoc_checks=>ty_record
+      RETURNING VALUE(result) TYPE string.
+ENDCLASS.
+
+CLASS ltcl_test IMPLEMENTATION.
+  METHOD setup.
+    ref = VALUE #( format = `XML` number = `42` currency = `EUR`
+                   net = 100 tax = 19 gross = 119 positions = 1 bytes = 400 ).
+  ENDMETHOD.
+
+  METHOD codes.
+    DATA(issues) = zabapdoc_cl_adoc_checks=>compare( reference = ref
+                                                     documents = VALUE #( ( document ) )
+                                                     max_bytes = 500 ).
+    LOOP AT issues INTO DATA(issue).
+      result = |{ result }{ issue-severity } { issue-code };|.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD scenario.
+    DATA(found) = zabapdoc_cl_adoc_checks=>compare( reference = ref
+                                                    documents = VALUE #( ( ref ) ) ).
     cl_abap_unit_assert=>assert_initial( found ).
     DATA(other) = ref.
-    other-format = 'PDF'. other-tax = 7. other-bytes = 999. other-currency = 'USD'.
-    found = zabapdoc_cl_adoc_checks=>compare( reference = ref documents = VALUE #( ( other ) ) max_bytes = 500 ).
-    cl_abap_unit_assert=>assert_equals( act = lines( found ) exp = 3 ).
+    other-format = 'PDF'.
+    other-tax = 7.
+    other-bytes = 999.
+    other-currency = 'USD'.
+    found = zabapdoc_cl_adoc_checks=>compare( reference = ref
+                                              documents = VALUE #( ( other ) )
+                                              max_bytes = 500 ).
+    cl_abap_unit_assert=>assert_equals( act = lines( found )
+                                        exp = 3 ).
+  ENDMETHOD.
+
+  METHOD no_documents.
+    cl_abap_unit_assert=>assert_equals( act = zabapdoc_cl_adoc_checks=>compare( reference = ref
+                                                                                documents = VALUE #( ) )
+                                        exp = VALUE zabapdoc_cl_adoc_checks=>ty_issues(
+                                                ( severity = `E` code = `NO_DOCUMENTS` ) ) ).
+  ENDMETHOD.
+
+  METHOD invalid_reference.
+    ref-positions = 0.
+    cl_abap_unit_assert=>assert_equals( act = codes( ref )
+                                        exp = `E REFERENCE;` ).
+    ref-positions = 1.
+    ref-gross = 120.
+    cl_abap_unit_assert=>assert_equals( act = codes( ref )
+                                        exp = `E REFERENCE;E TOTALS;` ).
+    ref-gross = 119.
+    CLEAR ref-number.
+    cl_abap_unit_assert=>assert_equals( act = codes( ref )
+                                        exp = `E REFERENCE;E IDENTITY;` ).
+  ENDMETHOD.
+
+  METHOD each_mismatch.
+    DATA(other) = ref.
+    CLEAR other-format.
+    cl_abap_unit_assert=>assert_equals( act = codes( other )
+                                        exp = `E IDENTITY;` ).
+    other = ref.
+    other-number = `43`.
+    cl_abap_unit_assert=>assert_equals( act = codes( other )
+                                        exp = `E IDENTITY;` ).
+    other = ref.
+    other-currency = `USD`.
+    cl_abap_unit_assert=>assert_equals( act = codes( other )
+                                        exp = `E CURRENCY;` ).
+    " consistent in itself with the same gross amount, but another split
+    other = ref.
+    other-net = 101.
+    other-tax = 18.
+    cl_abap_unit_assert=>assert_equals( act = codes( other )
+                                        exp = `E TOTALS;` ).
+    other = ref.
+    other-positions = 2.
+    cl_abap_unit_assert=>assert_equals( act = codes( other )
+                                        exp = `E POSITIONS;` ).
+  ENDMETHOD.
+
+  METHOD size_limits.
+    DATA(other) = ref.
+    other-bytes = 500.
+    cl_abap_unit_assert=>assert_initial( codes( other ) ).
+    other-bytes = 501.
+    cl_abap_unit_assert=>assert_equals( act = codes( other )
+                                        exp = `E SIZE;` ).
+    other-bytes = -1.
+    cl_abap_unit_assert=>assert_equals( act = codes( other )
+                                        exp = `E SIZE;` ).
+    other-bytes = 0.
+    cl_abap_unit_assert=>assert_equals( act = codes( other )
+                                        exp = `W UNKNOWN_SIZE;` ).
   ENDMETHOD.
 ENDCLASS.
